@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Finance Manager{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Dashboard</h1>
+    <p>Welcome back, {{ session.username }}! Here's your financial overview.</p>
+</div>
+
+<!-- Financial Summary Cards -->
+<div class="stats-grid">
+    <div class="stat-card income-card">
+        <div class="stat-icon">💰</div>
+        <div class="stat-content">
+            <h3>Total Income</h3>
+            <p class="stat-value">₹{{ "%.2f"|format(total_income) }}</p>
+        </div>
+    </div>
+
+    <div class="stat-card expense-card">
+        <div class="stat-icon">💸</div>
+        <div class="stat-content">
+            <h3>Total Expenses</h3>
+            <p class="stat-value">₹{{ "%.2f"|format(total_expense) }}</p>
+        </div>
+    </div>
+
+    <div class="stat-card balance-card">
+        <div class="stat-icon">💵</div>
+        <div class="stat-content">
+            <h3>Balance</h3>
+            <p class="stat-value {% if balance >= 0 %}positive{% else %}negative{% endif %}">
+                ₹{{ "%.2f"|format(balance) }}
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="quick-actions">
+    <h2>Quick Actions</h2>
+    <div class="action-buttons">
+        <a href="{{ url_for('add_transaction') }}" class="action-btn income-btn">
+            ➕ Add Income
+        </a>
+        <a href="{{ url_for('add_transaction') }}" class="action-btn expense-btn">
+            ➖ Add Expense
+        </a>
+        <a href="{{ url_for('reports') }}" class="action-btn report-btn">
+            📈 View Reports
+        </a>
+    </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="dashboard-section">
+    <div class="section-header">
+        <h2>Recent Transactions</h2>
+        <a href="{{ url_for('transactions') }}" class="btn-link">View All →</a>
+    </div>
+
+    {% if recent_transactions %}
+    <div class="table-responsive">
+        <table class="transaction-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th>Type</th>
+                    <th class="text-right">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in recent_transactions %}
+                <tr>
+                    <td>{{ transaction.transaction_date }}</td>
+                    <td>
+                        <span class="category-badge">{{ transaction.category_name }}</span>
+                    </td>
+                    <td>{{ transaction.description or '-' }}</td>
+                    <td>
+                        <span class="type-badge {{ 'income' if transaction.transaction_type == 'Income' else 'expense' }}">
+                            {{ transaction.transaction_type }}
+                        </span>
+                    </td>
+                    <td class="text-right amount-cell {{ 'income' if transaction.transaction_type == 'Income' else 'expense' }}">
+                        {{ '+' if transaction.transaction_type == 'Income' else '-' }}₹{{ "%.2f"|format(transaction.amount) }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <h3>No transactions yet</h3>
+        <p>Start by adding your first transaction!</p>
+        <a href="{{ url_for('add_transaction') }}" class="btn btn-primary">Add Transaction</a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Monthly Overview -->
+{% if monthly_data %}
+<div class="dashboard-section">
+    <h2>Monthly Overview (Last 6 Months)</h2>
+    <div class="monthly-grid">
+        {% for month_group in monthly_data|groupby('month') %}
+        <div class="month-card">
+            <h4>{{ month_group.grouper }}</h4>
+            {% set month_income = month_group.list|selectattr('transaction_type', 'equalto', 'Income')|map(attribute='total')|sum %}
+            {% set month_expense = month_group.list|selectattr('transaction_type', 'equalto', 'Expense')|map(attribute='total')|sum %}
+            <div class="month-stats">
+                <div class="month-income">
+                    <span class="label">Income:</span>
+                    <span class="value">₹{{ "%.2f"|format(month_income) }}</span>
+                </div>
+                <div class="month-expense">
+                    <span class="label">Expense:</span>
+                    <span class="value">₹{{ "%.2f"|format(month_expense) }}</span>
+                </div>
+                <div class="month-balance">
+                    <span class="label">Net:</span>
+                    <span class="value {% if month_income - month_expense >= 0 %}positive{% else %}negative{% endif %}">
+                        ₹{{ "%.2f"|format(month_income - month_expense) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

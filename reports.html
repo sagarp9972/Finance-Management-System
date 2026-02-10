@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Finance Manager{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📈 Financial Reports & Analytics</h1>
+    <p>Detailed insights into your spending and income patterns</p>
+</div>
+
+<!-- Date Range Filter -->
+<div class="filter-panel">
+    <h3>📅 Select Date Range</h3>
+    <form method="GET" action="{{ url_for('reports') }}" class="filter-form">
+        <div class="filter-row">
+            <div class="form-group">
+                <label for="start_date">Start Date</label>
+                <input type="date" 
+                       id="start_date" 
+                       name="start_date" 
+                       class="form-control"
+                       value="{{ start_date }}">
+            </div>
+
+            <div class="form-group">
+                <label for="end_date">End Date</label>
+                <input type="date" 
+                       id="end_date" 
+                       name="end_date" 
+                       class="form-control"
+                       value="{{ end_date }}">
+            </div>
+
+            <div class="form-group">
+                <label>&nbsp;</label>
+                <button type="submit" class="btn btn-primary">Generate Report</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Summary Cards -->
+<div class="stats-grid">
+    <div class="stat-card income-card">
+        <div class="stat-icon">💰</div>
+        <div class="stat-content">
+            <h3>Total Income</h3>
+            <p class="stat-value">₹{{ "%.2f"|format(summary.total_income) }}</p>
+            <p class="stat-detail">{{ summary.income_count }} transactions</p>
+        </div>
+    </div>
+
+    <div class="stat-card expense-card">
+        <div class="stat-icon">💸</div>
+        <div class="stat-content">
+            <h3>Total Expenses</h3>
+            <p class="stat-value">₹{{ "%.2f"|format(summary.total_expense) }}</p>
+            <p class="stat-detail">{{ summary.expense_count }} transactions</p>
+        </div>
+    </div>
+
+    <div class="stat-card balance-card">
+        <div class="stat-icon">💵</div>
+        <div class="stat-content">
+            <h3>Net Balance</h3>
+            <p class="stat-value {% if summary.total_income - summary.total_expense >= 0 %}positive{% else %}negative{% endif %}">
+                ₹{{ "%.2f"|format(summary.total_income - summary.total_expense) }}
+            </p>
+            <p class="stat-detail">
+                {% if summary.total_income > 0 %}
+                    Savings Rate: {{ "%.1f"|format((summary.total_income - summary.total_expense) / summary.total_income * 100) }}%
+                {% else %}
+                    No income recorded
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown -->
+<div class="report-section">
+    <h2>📊 Category Breakdown</h2>
+    {% if category_breakdown %}
+    <div class="category-breakdown">
+        <div class="breakdown-grid">
+            {% for item in category_breakdown %}
+            <div class="breakdown-item">
+                <div class="item-header">
+                    <span class="category-name">{{ item.category_name }}</span>
+                    <span class="type-badge {{ 'income' if item.transaction_type == 'Income' else 'expense' }}">
+                        {{ item.transaction_type }}
+                    </span>
+                </div>
+                <div class="item-details">
+                    <div class="amount">₹{{ "%.2f"|format(item.total) }}</div>
+                    <div class="count">{{ item.count }} transaction{{ 's' if item.count != 1 else '' }}</div>
+                </div>
+                <div class="progress-bar">
+                    {% set max_amount = category_breakdown|map(attribute='total')|max %}
+                    <div class="progress-fill {{ 'income' if item.transaction_type == 'Income' else 'expense' }}" 
+                         style="width: {{ (item.total / max_amount * 100)|round(1) }}%"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No data available for the selected period.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Top Expenses -->
+{% if top_expenses %}
+<div class="report-section">
+    <h2>🔥 Top 5 Expense Categories</h2>
+    <div class="top-expenses">
+        {% for expense in top_expenses %}
+        <div class="expense-item">
+            <div class="expense-rank">{{ loop.index }}</div>
+            <div class="expense-details">
+                <div class="expense-name">{{ expense.category_name }}</div>
+                <div class="expense-amount">₹{{ "%.2f"|format(expense.total) }}</div>
+            </div>
+            <div class="expense-bar">
+                {% set max_expense = top_expenses[0].total %}
+                <div class="bar-fill" style="width: {{ (expense.total / max_expense * 100)|round(1) }}%"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Daily Trend -->
+{% if daily_trend %}
+<div class="report-section">
+    <h2>📈 Daily Transaction Trend</h2>
+    <div class="trend-chart">
+        <div class="chart-container">
+            {% set max_daily_amount = daily_trend|map(attribute='income')|max %}
+            {% set max_daily_expense = daily_trend|map(attribute='expense')|max %}
+            {% set max_daily = [max_daily_amount, max_daily_expense]|max %}
+            
+            {% for day in daily_trend %}
+            <div class="chart-bar">
+                <div class="bar-group">
+                    <div class="bar income" 
+                         style="height: {{ (day.income / max_daily * 100)|round(1) if max_daily > 0 else 0 }}%"
+                         title="Income: ₹{{ day.income }}"></div>
+                    <div class="bar expense" 
+                         style="height: {{ (day.expense / max_daily * 100)|round(1) if max_daily > 0 else 0 }}%"
+                         title="Expense: ₹{{ day.expense }}"></div>
+                </div>
+                <div class="bar-label">{{ day.transaction_date[5:] }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="chart-legend">
+            <div class="legend-item">
+                <span class="legend-color income"></span>
+                <span>Income</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color expense"></span>
+                <span>Expense</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Insights -->
+<div class="report-section">
+    <h2>💡 Financial Insights</h2>
+    <div class="insights-grid">
+        {% if summary.total_income > 0 %}
+        <div class="insight-card">
+            <div class="insight-icon">📊</div>
+            <div class="insight-content">
+                <h4>Expense Ratio</h4>
+                <p class="insight-value">{{ "%.1f"|format(summary.total_expense / summary.total_income * 100) }}%</p>
+                <p class="insight-desc">of your income goes to expenses</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if summary.expense_count > 0 %}
+        <div class="insight-card">
+            <div class="insight-icon">💳</div>
+            <div class="insight-content">
+                <h4>Average Expense</h4>
+                <p class="insight-value">₹{{ "%.2f"|format(summary.total_expense / summary.expense_count) }}</p>
+                <p class="insight-desc">per transaction</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if summary.income_count > 0 %}
+        <div class="insight-card">
+            <div class="insight-icon">💰</div>
+            <div class="insight-content">
+                <h4>Average Income</h4>
+                <p class="insight-value">₹{{ "%.2f"|format(summary.total_income / summary.income_count) }}</p>
+                <p class="insight-desc">per transaction</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="insight-card">
+            <div class="insight-icon">📅</div>
+            <div class="insight-content">
+                <h4>Report Period</h4>
+                <p class="insight-value">30</p>
+                <p class="insight-desc">days analyzed</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Export Options -->
+<div class="report-actions">
+    <button class="btn btn-secondary" onclick="window.print()">🖨️ Print Report</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">← Back to Dashboard</a>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        .navbar, .filter-panel, .report-actions, .footer { display: none; }
+        .page-header { margin-top: 0; }
+    }
+</style>
+{% endblock %}
